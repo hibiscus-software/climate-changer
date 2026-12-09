@@ -1,6 +1,6 @@
 {
   "cmd-desc": "View or change the climate of map regions",
-  "cmd-show-desc": "Show climate overrides for your current region, or for the given region coordinates",
+  "cmd-show-desc": "Show the climate here and the overrides for your current region, or for the given region coordinates",
   "cmd-list-desc": "List every region with a climate override",
   "cmd-set-desc": "Change a region's climate",
   "cmd-settemp-desc": "Set the temperature offset in °C for your current region, or for the given region coordinates",
@@ -10,6 +10,8 @@
   "show-header": "Region {0}, {1} (blocks X {2}..{4}, Z {3}..{5})",
   "show-none": "No overrides: natural climate.",
   "show-values": "Temperature {0}°C, rainfall x{1:0.##}",
+  "show-here": "Here now: {0:0.#}°C, rainfall {1:0}%",
+  "show-here-adjusted": "Here now: {0:0.#}°C, rainfall {1:0}% (natural: {2:0.#}°C, rainfall {3:0}%)",
   "list-empty": "No regions have climate overrides.",
   "list-header": "{0} region(s) with climate overrides:",
   "list-entry": "  {0}, {1}: temperature {2}°C, rainfall x{3:0.##}",

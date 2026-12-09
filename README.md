@@ -21,7 +21,7 @@ the command uses the region you're standing in. Coordinates are required when ru
 
 | Command | Privilege | Effect |
 |---|---|---|
-| `/climatechanger show [regionX regionZ]` | chat | Show a region's overrides |
+| `/climatechanger show [regionX regionZ]` | chat | Show a region's overrides, plus the current temperature and rainfall where you stand (natural and adjusted) |
 | `/climatechanger list` | chat | List all overridden regions |
 | `/climatechanger set temp <offset> [regionX regionZ]` | controlserver | Add `offset` °C to the natural temperature (−50 to 50) |
 | `/climatechanger set rain <multiplier> [regionX regionZ]` | controlserver | Multiply natural rainfall (0 to 10; result capped at 100%) |
@@ -34,12 +34,12 @@ Overrides are saved with the world and sent to every connected player. They chan
 - **Build** (`.github/workflows/build.yml`) runs on pushes to `main`, on pull requests, and on demand. It uploads the
   mod zip as a workflow artifact.
 - **Release** (`.github/workflows/release.yml`) runs when a `v*` tag is pushed. It builds the mod, checks the tag
-  matches the version in `modinfo.json`, and publishes a GitHub release with the zip attached. Versions with a
+  matches the `VERSION` file, and publishes a GitHub release with the zip attached. Versions with a
   suffix (for example `0.2.0-rc.1`) are marked as pre-releases.
 
 CI gets the game assemblies by downloading the official Linux server package for the version in
 `modinfo.json` → `dependencies.game`, and caches it per game version.
 
 To release:
-1. Update `"version"` in `ClimateChanger/modinfo.json` (the build reads the version from there) and commit.
+1. Update the `VERSION` file in the repository root and commit. The build inserts it into `modinfo.json`; do not add a `"version"` field there yourself (the build fails if you do).
 2. `git tag v<version>` and `git push origin v<version>`.

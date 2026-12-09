@@ -5,7 +5,7 @@ description: >
 
 outputs:
   version:
-    description: Mod version from modinfo.json
+    description: Mod version from the VERSION file
     value: ${{ steps.info.outputs.version }}
   zip:
     description: Path to the packaged mod zip
@@ -18,7 +18,7 @@ runs:
       id: info
       shell: bash
       run: |
-        version=$(jq -r '.version' ClimateChanger/modinfo.json)
+        version=$(tr -d '[:space:]' < VERSION)
         game=$(jq -r '.dependencies.game' ClimateChanger/modinfo.json)
         echo "version=$version" >> "$GITHUB_OUTPUT"
         echo "game=$game" >> "$GITHUB_OUTPUT"

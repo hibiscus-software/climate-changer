@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
@@ -30,6 +31,9 @@ public class ClimateChangerModSystem : ModSystem
 
     // Read from many threads by the climate hook; always replaced wholesale, never mutated in place.
     private volatile Dictionary<long, RegionClimate> overrides = new();
+
+    // Set while querying the natural (un-overridden) climate on the current thread.
+    [ThreadStatic] private static bool bypassOverrides;
 
     public static long RegionKey(int regionX, int regionZ) => ((long)regionX << 32) | (uint)regionZ;
 
@@ -69,7 +73,7 @@ public class ClimateChangerModSystem : ModSystem
     private void OnGetClimate(ref ClimateCondition climate, BlockPos pos, EnumGetClimateMode mode, double totalDays)
     {
         // Leave world generation alone so overrides never get baked into terrain and stay fully reversible.
-        if (mode == EnumGetClimateMode.WorldGenValues || pos == null || climate == null) return;
+        if (bypassOverrides || mode == EnumGetClimateMode.WorldGenValues || pos == null || climate == null) return;
 
         var current = overrides;
         if (current.Count == 0) return;
@@ -126,7 +130,7 @@ public class ClimateChangerModSystem : ModSystem
             .BeginSubCommand("show")
                 .WithDescription(Lang.Get("climatechanger:cmd-show-desc"))
                 .WithArgs(parsers.OptionalInt("regionX"), parsers.OptionalInt("regionZ"))
-                .HandleWith(args => WithRegion(args, 0, OnShow))
+                .HandleWith(args => WithRegion(args, 0, (rx, rz) => OnShow(rx, rz, args.Caller.Entity)))
             .EndSubCommand()
             .BeginSubCommand("list")
                 .WithDescription(Lang.Get("climatechanger:cmd-list-desc"))
@@ -138,12 +142,12 @@ public class ClimateChangerModSystem : ModSystem
                 .BeginSubCommand("temp")
                     .WithDescription(Lang.Get("climatechanger:cmd-settemp-desc"))
                     .WithArgs(parsers.Float("offset"), parsers.OptionalInt("regionX"), parsers.OptionalInt("regionZ"))
-                    .HandleWith(args => WithRegion(args, 1, (rx, rz) => OnSetTemperature(rx, rz, (float)args[0])))
+                    .HandleWith(args => WithRegion(args, 1, (rx, rz) => OnSetTemperature(rx, rz, (float)args[0], args.Caller.Entity)))
                 .EndSubCommand()
                 .BeginSubCommand("rain")
                     .WithDescription(Lang.Get("climatechanger:cmd-setrain-desc"))
                     .WithArgs(parsers.Float("multiplier"), parsers.OptionalInt("regionX"), parsers.OptionalInt("regionZ"))
-                    .HandleWith(args => WithRegion(args, 1, (rx, rz) => OnSetRainfall(rx, rz, (float)args[0])))
+                    .HandleWith(args => WithRegion(args, 1, (rx, rz) => OnSetRainfall(rx, rz, (float)args[0], args.Caller.Entity)))
                 .EndSubCommand()
             .EndSubCommand()
             .BeginSubCommand("reset")
@@ -174,7 +178,8 @@ public class ClimateChangerModSystem : ModSystem
         return handler(pos.X / regionSize, pos.Z / regionSize);
     }
 
-    private TextCommandResult OnShow(int rx, int rz)
+    /// <param name="caller">If standing in the region, the live climate at their position is included.</param>
+    private TextCommandResult OnShow(int rx, int rz, Entity caller)
     {
         var region = GetRegion(rx, rz);
         int size = sapi.WorldManager.RegionSize;
@@ -183,7 +188,37 @@ public class ClimateChangerModSystem : ModSystem
         sb.Append(region.IsDefault
             ? Lang.Get("climatechanger:show-none")
             : Lang.Get("climatechanger:show-values", FormatOffset(region.TemperatureOffset), region.RainfallMultiplier));
+
+        BlockPos pos = caller?.Pos.AsBlockPos;
+        if (pos != null && pos.X / size == rx && pos.Z / size == rz)
+        {
+            var (now, natural) = GetCurrentClimate(pos);
+            if (now != null && natural != null)
+            {
+                sb.AppendLine().Append(region.IsDefault
+                    ? Lang.Get("climatechanger:show-here", now.Temperature, now.Rainfall * 100)
+                    : Lang.Get("climatechanger:show-here-adjusted", now.Temperature, now.Rainfall * 100, natural.Temperature, natural.Rainfall * 100));
+            }
+        }
         return TextCommandResult.Success(sb.ToString());
+    }
+
+    /// <summary>The climate at <paramref name="pos"/> right now, with and without this mod's overrides.</summary>
+    private (ClimateCondition Now, ClimateCondition Natural) GetCurrentClimate(BlockPos pos)
+    {
+        var accessor = sapi.World.BlockAccessor;
+        double totalDays = sapi.World.Calendar.TotalDays;
+        var now = accessor.GetClimateAt(pos, EnumGetClimateMode.NowValues, totalDays);
+
+        bypassOverrides = true;
+        try
+        {
+            return (now, accessor.GetClimateAt(pos, EnumGetClimateMode.NowValues, totalDays));
+        }
+        finally
+        {
+            bypassOverrides = false;
+        }
     }
 
     private TextCommandResult OnList()
@@ -200,7 +235,7 @@ public class ClimateChangerModSystem : ModSystem
         return TextCommandResult.Success(sb.ToString());
     }
 
-    private TextCommandResult OnSetTemperature(int rx, int rz, float offset)
+    private TextCommandResult OnSetTemperature(int rx, int rz, float offset, Entity caller)
     {
         if (float.IsNaN(offset) || Math.Abs(offset) > MaxTemperatureOffset)
             return TextCommandResult.Error(Lang.Get("climatechanger:err-temp-range", MaxTemperatureOffset));
@@ -208,10 +243,10 @@ public class ClimateChangerModSystem : ModSystem
         var region = GetRegion(rx, rz).Clone();
         region.TemperatureOffset = offset;
         SetRegion(rx, rz, region);
-        return OnShow(rx, rz);
+        return OnShow(rx, rz, caller);
     }
 
-    private TextCommandResult OnSetRainfall(int rx, int rz, float multiplier)
+    private TextCommandResult OnSetRainfall(int rx, int rz, float multiplier, Entity caller)
     {
         if (float.IsNaN(multiplier) || multiplier < 0f || multiplier > MaxRainfallMultiplier)
             return TextCommandResult.Error(Lang.Get("climatechanger:err-rain-range", MaxRainfallMultiplier));
@@ -219,7 +254,7 @@ public class ClimateChangerModSystem : ModSystem
         var region = GetRegion(rx, rz).Clone();
         region.RainfallMultiplier = multiplier;
         SetRegion(rx, rz, region);
-        return OnShow(rx, rz);
+        return OnShow(rx, rz, caller);
     }
 
     private TextCommandResult OnReset(int rx, int rz)

@@ -6,8 +6,9 @@
     <Nullable>disable</Nullable>
     <AssemblyName>ClimateChanger</AssemblyName>
     <RootNamespace>ClimateChanger</RootNamespace>
-    <!-- modinfo.json is the single source of truth for the mod version. -->
-    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\modinfo.json')), '"version"\s*:\s*"([^"]+)"').Groups[1].Value)</Version>
+    <!-- The VERSION file in the repository root is the single source of truth for the mod version. -->
+    <VersionFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'VERSION'))</VersionFile>
+    <Version>$([System.IO.File]::ReadAllText('$(VersionFile)').Trim())</Version>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>bin\$(Configuration)\Mods\climatechanger\</OutputPath>
@@ -44,13 +45,25 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="modinfo.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="modicon.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('modicon.png')" />
     <Content Include="assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <UpToDateCheckInput Include="modinfo.json;$(VersionFile)" />
   </ItemGroup>
 
+  <!-- Copies modinfo.json to the output with "version" inserted from the VERSION file. -->
+  <Target Name="GenerateModInfo" AfterTargets="Build">
+    <Error Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/modinfo.json')), '&quot;version&quot;\s*:'))"
+           Text="Remove &quot;version&quot; from modinfo.json; the version comes from $(VersionFile)." />
+    <PropertyGroup>
+      <ModInfoJson>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/modinfo.json'))</ModInfoJson>
+      <ModInfoJson>$([System.Text.RegularExpressions.Regex]::Replace($(ModInfoJson), '("modid"\s*:\s*"[^"]*",)', '$1%0A  "version": "$(Version)",'))</ModInfoJson>
+      <ModInfoJson>$(ModInfoJson.TrimEnd())</ModInfoJson>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(OutputPath)modinfo.json" Lines="$([MSBuild]::Escape($(ModInfoJson)))" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
   <!-- Release builds produce a distributable zip in Releases\ -->
-  <Target Name="PackageMod" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+  <Target Name="PackageMod" AfterTargets="GenerateModInfo" Condition="'$(Configuration)' == 'Release'">
     <MakeDir Directories="$(MSBuildProjectDirectory)\..\Releases" />
     <ZipDirectory SourceDirectory="$(OutputPath)" DestinationFile="$(MSBuildProjectDirectory)\..\Releases\climatechanger_$(Version).zip" Overwrite="true" />
   </Target>

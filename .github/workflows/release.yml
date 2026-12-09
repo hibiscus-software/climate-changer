@@ -17,11 +17,11 @@ jobs:
         id: build
         uses: ./.github/actions/build-mod
 
-      - name: Check tag matches modinfo.json version
+      - name: Check tag matches VERSION file
         shell: bash
         run: |
           if [ "$GITHUB_REF_NAME" != "v${{ steps.build.outputs.version }}" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match modinfo.json version ${{ steps.build.outputs.version }} (expected v${{ steps.build.outputs.version }})"
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION file ${{ steps.build.outputs.version }} (expected v${{ steps.build.outputs.version }})"
             exit 1
           fi
 
