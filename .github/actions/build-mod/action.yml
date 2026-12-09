@@ -1,0 +1,50 @@
+name: Build mod
+description: >
+  Downloads the Vintage Story server matching modinfo.json's "game" dependency
+  (for reference assemblies), then builds and packages the mod.
+
+outputs:
+  version:
+    description: Mod version from modinfo.json
+    value: ${{ steps.info.outputs.version }}
+  zip:
+    description: Path to the packaged mod zip
+    value: ${{ steps.info.outputs.zip }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read modinfo.json
+      id: info
+      shell: bash
+      run: |
+        version=$(jq -r '.version' ClimateChanger/modinfo.json)
+        game=$(jq -r '.dependencies.game' ClimateChanger/modinfo.json)
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "game=$game" >> "$GITHUB_OUTPUT"
+        echo "zip=Releases/climatechanger_$version.zip" >> "$GITHUB_OUTPUT"
+        echo "VINTAGE_STORY=$RUNNER_TEMP/vintagestory-$game" >> "$GITHUB_ENV"
+
+    - name: Cache Vintage Story ${{ steps.info.outputs.game }}
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ env.VINTAGE_STORY }}
+        key: vintagestory-server-${{ steps.info.outputs.game }}
+
+    - name: Download Vintage Story ${{ steps.info.outputs.game }}
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p "$VINTAGE_STORY"
+        curl -fsSL "https://cdn.vintagestory.at/gamefiles/stable/vs_server_linux-x64_${{ steps.info.outputs.game }}.tar.gz" \
+          | tar -xz -C "$VINTAGE_STORY" VintagestoryAPI.dll Lib Mods
+
+    - name: Set up .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Build
+      shell: bash
+      run: dotnet build ClimateChanger.sln -c Release -warnaserror

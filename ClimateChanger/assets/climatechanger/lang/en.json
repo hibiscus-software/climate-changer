@@ -1,0 +1,22 @@
+{
+  "cmd-desc": "View or change the climate of map regions",
+  "cmd-show-desc": "Show climate overrides for your current region, or for the given region coordinates",
+  "cmd-list-desc": "List every region with a climate override",
+  "cmd-set-desc": "Change a region's climate",
+  "cmd-settemp-desc": "Set the temperature offset in °C for your current region, or for the given region coordinates",
+  "cmd-setrain-desc": "Set the rainfall multiplier for your current region, or for the given region coordinates",
+  "cmd-reset-desc": "Remove all climate overrides from your current region, or from the given region coordinates",
+
+  "show-header": "Region {0}, {1} (blocks X {2}..{4}, Z {3}..{5})",
+  "show-none": "No overrides: natural climate.",
+  "show-values": "Temperature {0}°C, rainfall x{1:0.##}",
+  "list-empty": "No regions have climate overrides.",
+  "list-header": "{0} region(s) with climate overrides:",
+  "list-entry": "  {0}, {1}: temperature {2}°C, rainfall x{3:0.##}",
+  "reset-done": "Region {0}, {1} restored to its natural climate.",
+
+  "err-both-coords": "Give both regionX and regionZ, or neither to use your current region.",
+  "err-need-coords": "Region coordinates are required when running this from the console.",
+  "err-temp-range": "Temperature offset must be between -{0} and {0} °C.",
+  "err-rain-range": "Rainfall multiplier must be between 0 and {0}."
+}
